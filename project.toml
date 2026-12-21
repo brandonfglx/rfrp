@@ -9,9 +9,9 @@ tests = "tests"
 build = "build"
 
 [lang]
-main = "Main"
+main = "net.froglux.rfrp.Main"
 release = "27"
-output = "{build}/classes"
+output = "{build}/classes/net/froglux/rfrp"
 exts = ["java"]
 compiler = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/javac"
 runtime = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/java"
