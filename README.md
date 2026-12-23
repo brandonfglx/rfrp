@@ -3,7 +3,7 @@
 	<picture>
 		<img src="./resources/demo/demo.png" alt="rfrp demo">
 	</picture>
-	<h2>A Java CLI to Aid in the Rapid-Fire Research Process</h2>
+	<h2>A Java CLI to aid in the Rapid-Fire Research Process</h2>
 </div>
 
 > [!NOTE]
