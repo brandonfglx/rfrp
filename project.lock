@@ -1,0 +1,69 @@
+version = 1
+
+[[pkg]]
+name = "dev.tamboui:tamboui-annotations"
+version = "0.7.0"
+src = "central"
+checksum = "45709ed106deef6aee7e30de8a1b5d7a0ffce222310feda5a4a4e2deed22ce9e"
+
+[[pkg]]
+name = "dev.tamboui:tamboui-core"
+version = "0.7.0"
+src = "central"
+checksum = "9ec98a5318761380da99f658ae41b356d46e674be6e0dc2df0ffdf3d2c125417"
+
+[[pkg]]
+name = "dev.tamboui:tamboui-css"
+version = "0.7.0"
+src = "central"
+checksum = "336e15a535a4bda76a45bae24192557b3bf380944138dff718e6cbaa1680cade"
+deps = [
+    "dev.tamboui:tamboui-core",
+    "dev.tamboui:tamboui-widgets",
+]
+
+[[pkg]]
+name = "dev.tamboui:tamboui-picocli"
+version = "0.7.0"
+src = "central"
+checksum = "6ab5eec7c0ad6b3e8da15cda272ba6f5b8b347641eab6a27fced5a2d1ae4f7fc"
+deps = [
+    "dev.tamboui:tamboui-tui",
+    "info.picocli:picocli",
+]
+
+[[pkg]]
+name = "dev.tamboui:tamboui-toolkit"
+version = "0.7.0"
+src = "central"
+checksum = "b92e0df36bf8d97da8479980a95031891248bb8197698fbe678bc7d615d7978f"
+deps = [
+    "dev.tamboui:tamboui-core",
+    "dev.tamboui:tamboui-css",
+    "dev.tamboui:tamboui-tui",
+    "dev.tamboui:tamboui-widgets",
+]
+
+[[pkg]]
+name = "dev.tamboui:tamboui-tui"
+version = "0.7.0"
+src = "central"
+checksum = "df3d6584c46b7ddc67ad6ffa0fa6e58e28b1343f18041ee919aff623001561dd"
+deps = [
+    "dev.tamboui:tamboui-annotations",
+    "dev.tamboui:tamboui-core",
+    "dev.tamboui:tamboui-widgets",
+]
+
+[[pkg]]
+name = "dev.tamboui:tamboui-widgets"
+version = "0.7.0"
+src = "central"
+checksum = "bc78ca911082041f199481e8b12a28ce3d51255bbabb0ae2801f551bc5fb2420"
+deps = ["dev.tamboui:tamboui-core"]
+
+[[pkg]]
+name = "info.picocli:picocli"
+version = "4.7.7"
+src = "central"
+checksum = "f86e30fffd10d2b13b8caa8d4b237a7ee61f2ffccf5b1941de718b765d235bf8"

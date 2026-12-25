@@ -9,3 +9,10 @@ release = "25"
 output = "{build}/classes/net/froglux/rfrp"
 jdk-vendor = "graalvm"
 jdk-version = "25"
+
+[deps]
+"info.picocli:picocli" = "4.7.7"
+"dev.tamboui:tamboui-core" = "0.7.0"
+"dev.tamboui:tamboui-tui" = "0.7.0"
+"dev.tamboui:tamboui-toolkit" = "0.7.0"
+"dev.tamboui:tamboui-picocli" = "0.7.0"
