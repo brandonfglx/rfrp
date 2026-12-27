@@ -11,11 +11,13 @@
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-annotations/0.7.0/tamboui-annotations-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-core/0.7.0/tamboui-core-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-css/0.7.0/tamboui-css-0.7.0.jar"/>
+	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-panama-backend/0.7.0/tamboui-panama-backend-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-picocli/0.7.0/tamboui-picocli-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-toolkit/0.7.0/tamboui-toolkit-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-tui/0.7.0/tamboui-tui-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/dev/tamboui/tamboui-widgets/0.7.0/tamboui-widgets-0.7.0.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/info/picocli/picocli/4.7.7/picocli-4.7.7.jar"/>
 	<classpathentry kind="lib" path="lib/jpak/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar"/>
+	<classpathentry kind="lib" path="lib/jpak/org/tomlj/tomlj/2.2.0/tomlj-2.2.0.jar"/>
 	<classpathentry kind="output" path="build/classes/net/froglux/rfrp"/> 
 </classpath>

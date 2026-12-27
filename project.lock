@@ -23,6 +23,13 @@ deps = [
 ]
 
 [[pkg]]
+name = "dev.tamboui:tamboui-panama-backend"
+version = "0.7.0"
+src = "central"
+checksum = "4c0dedb6d2046d32659297dd86faa61589473ba17d13b48c6e22ab6468021e32"
+deps = ["dev.tamboui:tamboui-core"]
+
+[[pkg]]
 name = "dev.tamboui:tamboui-picocli"
 version = "0.7.0"
 src = "central"
@@ -67,3 +74,9 @@ name = "info.picocli:picocli"
 version = "4.7.7"
 src = "central"
 checksum = "f86e30fffd10d2b13b8caa8d4b237a7ee61f2ffccf5b1941de718b765d235bf8"
+
+[[pkg]]
+name = "org.tomlj:tomlj"
+version = "2.2.0"
+src = "central"
+checksum = "e1fc98734f3b4285b4f87d1f1f473300c83791f2fb406feb86bca67e371896e7"
