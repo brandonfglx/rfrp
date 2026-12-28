@@ -1,0 +1,31 @@
+formatVersion = 1
+id = "30566595-46b9-4175-a385-ca2053aa0174"
+title = "Hello"
+desc = ""
+status = "DOING"
+requiredGoalIds = []
+createdAt = 2026-12-28T11:27:33.802526-08:00
+updatedAt = 2026-12-28T11:27:33.802526-08:00
+tags = []
+urlRefs = []
+fileRefs = []
+
+[assignedTo]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[createdBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[updatedBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[[statusHistory]]
+status = "DOING"
+enteredAt = 2026-12-28T11:27:33.802526-08:00
+
+[statusHistory.by]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
