@@ -117,7 +117,7 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $dir -Force
           Add-Content -Path $env:GITHUB_PATH -Value $dir
       - name: Package with jpak
-        run: jpak pak --type native-image -- -H:ReflectionConfigurationFiles=native-image/reflect-config.json
+        run: jpak pak --type native-image
       - name: Archive executable (Unix)
         if: runner.os != 'Windows'
         shell: bash
