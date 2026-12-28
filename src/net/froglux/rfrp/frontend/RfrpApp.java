@@ -17,15 +17,17 @@ import java.util.regex.Pattern;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
-import dev.tamboui.toolkit.Toolkit;
+import dev.tamboui.style.Style;
+import dev.tamboui.text.Span;
 import dev.tamboui.toolkit.app.ToolkitApp;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.elements.CanvasElement;
 import dev.tamboui.toolkit.elements.Column;
 import dev.tamboui.toolkit.elements.DialogElement;
-import dev.tamboui.toolkit.elements.FormElement;
 import dev.tamboui.toolkit.elements.ListElement;
 import dev.tamboui.toolkit.elements.Panel;
+import dev.tamboui.toolkit.elements.Row;
+import dev.tamboui.toolkit.elements.TextAreaElement;
 import dev.tamboui.toolkit.elements.TextElement;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.TuiConfig;
@@ -34,9 +36,9 @@ import dev.tamboui.tui.event.KeyEvent;
 import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.widgets.canvas.Context;
 import dev.tamboui.widgets.canvas.shapes.Line;
-import dev.tamboui.widgets.form.FieldType;
-import dev.tamboui.widgets.form.FormState;
-import dev.tamboui.widgets.form.Validators;
+import dev.tamboui.toolkit.elements.FormFieldElement;
+import dev.tamboui.widgets.form.SelectFieldState;
+import dev.tamboui.widgets.input.TextAreaState;
 import dev.tamboui.widgets.input.TextInputState;
 import net.froglux.rfrp.backend.ActivityEntry;
 import net.froglux.rfrp.backend.FileRef;
@@ -59,6 +61,23 @@ public class RfrpApp extends ToolkitApp {
 		NONE, DETAIL, GOAL_EDITOR, PROJECT_EDITOR, TAG_EDITOR, PROFILE, HELP, CONFIRM_DELETE
 	}
 
+	private static final Color ACCENT = Color.MAGENTA;
+	private static final Color FOCUS_COLOR = Color.CYAN;
+	private static final Color BORDER = Color.DARK_GRAY;
+
+	private static Color statusColor(Status s) {
+		return switch (s) {
+			case PENDING -> Color.YELLOW;
+			case DOING -> Color.CYAN;
+			case REVIEW -> Color.MAGENTA;
+			case DONE -> Color.GREEN;
+		};
+	}
+
+	private DialogElement styled(DialogElement dialog) {
+		return dialog.rounded().borderColor(ACCENT).id("overlay-dialog").focusable().width(dialogWidth()).padding(0).spacing(1);
+	}
+
 	private final RfrpService service;
 	private final SettingsStore store;
 	private SettingsFile settings;
@@ -78,17 +97,37 @@ public class RfrpApp extends ToolkitApp {
 	private int chartSel;
 	private int treeSel;
 	private CanvasElement treeCanvas;
+	private Overlay lastRenderedOverlay = Overlay.NONE;
 	private final Map<String, double[]> treePos = new HashMap<>();
 	private final Map<String, double[]> treeOffsets = new HashMap<>();
+
+	private String dragGoalId;
+	private boolean dragFlip;
+	private double dragStartMx;
+	private double dragStartMy;
+	private double dragStartOffX;
+	private double dragStartOffY;
 
 	private Overlay overlay = Overlay.NONE;
 	private GoalFile detailGoal;
 	private GoalFile editingGoal;
 	private String editorProjectId;
-	private FormState editorForm;
-	private FormState projectForm;
-	private FormState tagForm;
-	private FormState profileForm;
+	private TextInputState goalTitleInput;
+	private TextAreaState goalDescInput;
+	private SelectFieldState goalStatusInput;
+	private SelectFieldState goalProjectInput;
+	private TextInputState goalAssignedInput;
+	private TextInputState goalDueInput;
+	private TextInputState goalTagsInput;
+	private TextInputState goalRequiredInput;
+	private TextInputState goalUrlsInput;
+	private TextInputState goalFilesInput;
+	private TextInputState projectNameInput;
+	private TextAreaState projectDescInput;
+	private TextInputState tagNameInput;
+	private TextInputState tagExcludesInput;
+	private TextInputState profileUsernameInput;
+	private TextInputState profileEmailInput;
 	private List<String> editorProjectIds = List.of();
 	private String pendingDeleteGoalId;
 	private String pendingDeleteProjectId;
@@ -137,12 +176,8 @@ public class RfrpApp extends ToolkitApp {
 		if (runner() != null) {
 			runner().eventRouter().addGlobalHandler(event -> {
 				if (event instanceof KeyEvent keyEvent && keyEvent.code() == KeyCode.ESCAPE && overlay == Overlay.NONE) {
-					String focused = runner().focusManager().focusedId();
-
-					if (focused.equals("dashSearch") || focused.equals("projSearch")) {
-						focusTabTarget();
-						return EventResult.HANDLED;
-					}
+					focusTabTarget();
+					return EventResult.HANDLED;
 				}
 
 				return EventResult.UNHANDLED;
@@ -150,16 +185,156 @@ public class RfrpApp extends ToolkitApp {
 		}
 	}
 
+	private int dialogWidth() {
+		int width = 72;
+		if (runner() != null && runner().tuiRunner() != null) {
+			int termWidth = runner().tuiRunner().terminal().size().width();
+			if (termWidth > 0) {
+				width = Math.clamp(termWidth * 3 / 4, 40, 110);
+			}
+		}
+
+		return width;
+	}
+
+	private List<String> wrapLines(List<String> lines, int width) {
+		List<String> out = new ArrayList<>();
+		if (width < 10) {
+			width = 10;
+		}
+
+		for (String raw : lines) {
+			String line = raw == null ? "" : raw;
+			if (line.isEmpty()) {
+				out.add("");
+				continue;
+			}
+
+			String indent = "";
+			int i = 0;
+			while (i < line.length() && line.charAt(i) == ' ') {
+				indent += " ";
+				i++;
+			}
+
+			String rest = line;
+			while (rest.length() > width) {
+				int limit = Math.min(width, rest.length());
+				int breakAt = rest.lastIndexOf(" ", limit);
+
+				if (breakAt <= indent.length()) {
+					out.add(rest.substring(0, limit));
+					rest = indent + rest.substring(limit);
+				} else {
+					out.add(rest.substring(0, breakAt));
+					rest = indent + rest.substring(breakAt + 1);
+				}
+			}
+
+			out.add(rest);
+		}
+
+		return out;
+	}
+
 	private void focusTabTarget() {
 		if (runner() == null) {
 			return;
 		}
 
-		runner().focusManager().setFocus(tab == 0 ? "dash-PENDING" : (treeMode ? "tree" : "chart"));
+		String target;
+		if (tab == 0) {
+			target = "dash-PENDING";
+		} else if (service.projects.isEmpty() || !treeMode) {
+			target = "chart";
+		} else {
+			target = "tree";
+		}
+
+		runner().focusManager().setFocus(target);
+	}
+
+	private TextElement clickable(String label, String id, Runnable action) {
+		return text(label).dim().focusable().id(id).onMouseEvent(e -> {
+			if (e.isPress()) {
+				action.run();
+				return EventResult.HANDLED;
+			}
+
+			return EventResult.UNHANDLED;
+		});
+	}
+
+	private TextElement tabLabel(String label, int targetTab) {
+		TextElement el = text(label);
+		el = tab == targetTab ? el.bold().fg(FOCUS_COLOR) : el.dim();
+
+		return el.focusable().id("tab-" + targetTab).onMouseEvent(e -> {
+			if (e.isPress()) {
+				switchTab(targetTab);
+				return EventResult.HANDLED;
+			}
+
+			return EventResult.UNHANDLED;
+		});
+	}
+
+	private void switchTab(int targetTab) {
+		tab = targetTab;
+		saveUIPrefs();
+		focusTabTarget();
+	}
+
+	private void focusSearch() {
+		if (runner() != null) {
+			runner().focusManager().setFocus(tab == 0 ? "dashSearch" : "projSearch");
+		}
+	}
+
+	private void advancedFocusedDashboardGoal() {
+		if (runner() == null) {
+			return;
+		}
+
+		String focused = runner().focusManager().focusedId();
+		if (focused == null || !focused.startsWith("dash-")) {
+			return;
+		}
+
+		Status s;
+		try {
+			s = Status.valueOf(focused.substring(5));
+		} catch (IllegalArgumentException _) {
+			return;
+		}
+
+		List<GoalFile> goals = service.query(new GoalQuery(dashSearch.text(), dashSearch.text().isBlank() ? sort : Sort.RELEVANCE, showArchived)).stream().filter(g -> g.status() == s).toList();
+		if (!goals.isEmpty()) {
+			moveStatus(goals.get(Math.min(kanSel[s.ordinal()], goals.size() - 1)), true);
+		}
 	}
 
 	@Override
 	protected Element render() {
+		if (overlay != lastRenderedOverlay) {
+			Overlay previous = lastRenderedOverlay;
+			lastRenderedOverlay = overlay;
+
+			if (overlay == Overlay.DETAIL || overlay == Overlay.CONFIRM_DELETE || overlay == Overlay.HELP) {
+				focusDialog();
+			} else if (overlay == Overlay.GOAL_EDITOR) {
+				focusEditorField("goal-title");
+			} else if (overlay == Overlay.PROJECT_EDITOR) {
+				focusEditorField("project-name");
+			} else if (overlay == Overlay.TAG_EDITOR) {
+				focusEditorField("tag-name");
+			} else if (overlay == Overlay.PROFILE) {
+				focusEditorField("profile-username");
+			} else if (overlay == Overlay.NONE && previous != Overlay.NONE) {
+				focusTabTarget();
+			}
+		}
+
 		Column content = tab == 0 ? dashboardView() : projectsView();
 		Element base = column(topBar(), content.fill(), statusBar());
 		if (overlay != Overlay.NONE && overlayView() != null) {
@@ -169,21 +344,66 @@ public class RfrpApp extends ToolkitApp {
 		return base;
 	}
 
+	private void focusDialog() {
+		if (runner() != null) {
+			runner().focusManager().setFocus("overlay-dialog");
+		}
+	}
+
+	private void focusEditorField(String id) {
+		if (runner() != null) {
+			runner().focusManager().setFocus(id);
+		}
+	}
+
 	// UI
 
 	private Element topBar() {
-		return row(
-			text("rfrp").bold().magenta(),
+		Row tabsRow = row(
 			spacer(),
-			tabs(List.of("Dashboard", "Projects")).selected(tab),
-			spacer(),
-			text(settings.user().name() + " - " + service.source.name())
-		).length(1);
+			tabLabel("Dashboard", 0),
+			text("    "),
+			tabLabel("Projects", 1),
+			spacer()
+		).fill();
+
+		return panel(
+			row(
+				text("rfrp").bold().fg(ACCENT),
+				tabsRow,
+				text(settings.user().name() + " - " + service.source.name()).dim()
+			).spacing(1))
+			.rounded()
+			.borderColor(BORDER)
+			.padding(0)
+			.length(3);
 	}
 
 	private Element statusBar() {
-		String msg = status == null || status.isBlank() ? "[?] help | [q] quit | [Tab] focus | [Ctrl+1/2] tabs" : status;
-		return text(msg).length(1);
+		if (status != null && !status.isBlank()) {
+			TextElement line = text(status);
+			line = status.startsWith("Error") || status.startsWith("Warning") ? line.bold().fg(Color.RED) : line.dim();
+			
+			return panel(line).rounded().borderColor(BORDER).padding(0).length(3);
+		}
+
+		return panel(row(
+			clickable("[?] help", "hint-help", () -> overlay = Overlay.HELP),
+			text(" | ").dim(),
+			clickable("[q] quit", "hint-quit", () -> quit()),
+			text(" | ").dim(),
+			clickable("[Tab] focus", "hint-focus", () -> {
+				if (runner() != null) {
+					runner().focusManager().focusNext();
+				}
+			}),
+			text(" | ").dim(),
+			clickable("[Ctrl+1] Dashboard", "hint-tab0", () -> switchTab(0)),
+			text(" | ").dim(),
+			clickable("[Ctrl+2] Projects", "hint-tab1", () -> switchTab(1)),
+			text(" | ").dim(),
+			clickable("[/] search", "hint-search", this::focusSearch)
+		).spacing(0)).rounded().borderColor(BORDER).padding(0).length(3);
 	}
 
 	// Dashboard
@@ -207,26 +427,45 @@ public class RfrpApp extends ToolkitApp {
 			int index = s.ordinal();
 			
 			List<GoalFile> goals = byStatus.get(s);
-			List<String> cards = new ArrayList<>();
-
-			for (GoalFile g : goals) {
-				cards.add(cardLine(g));
-			}
 
 			kanSel[index] = Math.max(0, Math.min(kanSel[index], Math.max(0, goals.size() - 1)));
 
-			ListElement<String> listEl = new ListElement<String>(cards)
+			ListElement<GoalFile> listEl = new ListElement<GoalFile>()
+				.data(goals, g -> column(
+					text(g.title()).bold(),
+					text(cardMeta(g)).dim()
+				))
 				.title(s.name() + " (" + goals.size() + ")")
 				.rounded()
+				.borderColor(statusColor(s))
+				.highlightColor(statusColor(s))
+				.highlightSymbol("> ")
+				.scrollbar()
+				.scrollbarThumbColor(statusColor(s))
 				.selected(goals.isEmpty() ? 0 : kanSel[index])
 				.id("dash-" + s.name())
 				.focusable()
+				.fill()
 				.onKeyEvent(e -> dashKey(s, goals, e));
+
 			cols.add(listEl);
 		}
 
+		Element hints = row(
+			clickable("[s] sort=" + sort, "hint-sort", this::cycleSort),
+			text(" | ").dim(),
+			clickable("archived=" + (showArchived ? "shown" : "hidden"), "hint-archived", () -> {
+				showArchived = !showArchived;
+				saveUIPrefs();
+			}),
+			text(" | ").dim(),
+			clickable("[n] new goal", "hint-new-goal", () -> openGoalEditor(null, selectedProjectId)),
+			text(" | ").dim(),
+			clickable("[>] next status", "hint-next-status", this::advancedFocusedDashboardGoal)
+		).spacing(0);
+
 		Element header = row(
-			text("Search: "),
+			text("Search").bold().fg(FOCUS_COLOR),
 			textInput(dashSearch)
 				.placeholder("Search dashboard...")
 				.id("dashSearch")
@@ -237,16 +476,27 @@ public class RfrpApp extends ToolkitApp {
 					}
 
 					return EventResult.UNHANDLED;
-				})
-				.fill(),
-			text("  [s] sort=" + sort + " | archived=" + (showArchived ? "shown" : "hidden") + " | [n] new goal | [N] new project | [>] next status")
-		).length(1);
-		return column(header, Toolkit.columns(cols).fill());
+				}
+			).fill(),
+			hints
+		).spacing(1).length(1);
+
+		Row board = new Row();
+		for (Element col : cols) {
+			board.add(col);
+		}
+
+		return column(header, board.spacing(1).fill());
 	}
 
 	private EventResult dashKey(Status status, List<GoalFile> goals, KeyEvent e) {
 		if (!e.isPressOrRepeat()) {
 			return EventResult.UNHANDLED;
+		}
+
+		if (e.code() == KeyCode.ESCAPE) {
+			focusTabTarget();
+			return EventResult.HANDLED;
 		}
 
 		int index = status.ordinal();
@@ -345,8 +595,8 @@ public class RfrpApp extends ToolkitApp {
 		return EventResult.UNHANDLED;
 	}
 
-	private String cardLine(GoalFile goal) {
-		StringBuilder builder = new StringBuilder(goal.title());
+	private String cardMeta(GoalFile goal) {
+		StringBuilder builder = new StringBuilder();
 		if (goal.dueDate() != null) {
 			builder.append(" | due ").append(goal.dueDate());
 
@@ -357,13 +607,22 @@ public class RfrpApp extends ToolkitApp {
 
 		List<String> tags = service.tagNames(goal);
 		if (!tags.isEmpty()) {
-			builder.append(" | [").append(String.join(", ", tags)).append("]");
-		}
-		if (!goal.assignedTo().name().isBlank()) {
-			builder.append(" | @").append(goal.assignedTo());
+			if (builder.length() > 0) {
+				builder.append(" | ");
+			}
+
+			builder.append("[").append(String.join(", ", tags)).append("]");
 		}
 
-		return builder.toString();
+		if (goal.assignedTo() != null && !goal.assignedTo().name().isBlank()) {
+			if (builder.length() > 0) {
+				builder.append(" | ");
+			}
+
+			builder.append("@").append(goal.assignedTo().name());
+		}
+
+		return builder.isEmpty() ? "[???]" : builder.toString();
 	}
 
 	// Projects
@@ -376,8 +635,27 @@ public class RfrpApp extends ToolkitApp {
 
 	private Column projectsView() {
 		ensureProject();
+
+		Element hints = row(
+			clickable("[p] switch", "hint-switch", this::cycleProject),
+			text(" | ").dim(),
+			clickable("[v] " + (treeMode ? "tree" : "chart") + " view", "hint-view", () -> {
+				treeMode = !treeMode;
+				saveUIPrefs();
+				focusTabTarget();
+			}),
+			text(" | ").dim(),
+			clickable("[s] sort=" + sort, "hint-sort-p", this::cycleSort),
+			text(" | ").dim(),
+			clickable("[n] goal", "hint-new-goal-p", () -> openGoalEditor(null, selectedProjectId)),
+			text(" | ").dim(),
+			clickable("[N] project", "hint-new-project-p", this::openProjectEditor),
+			text(" | ").dim(),
+			clickable("[t] tag", "hint-new-tag", this::openTagEditor)
+		).spacing(0);
+
 		Element header = row(
-			text("Project: " + service.projectName(selectedProjectId) + " [p] switch"),
+			clickable(service.projectName(selectedProjectId), "hint-project-title", this::cycleProject).bold().fg(FOCUS_COLOR),
 			textInput(projSearch)
 				.placeholder("Search project...")
 				.id("projSearch")
@@ -388,18 +666,29 @@ public class RfrpApp extends ToolkitApp {
 					}
 
 					return EventResult.UNHANDLED;
-				})
-				.fill(),
-			text("  [v] view=" + (treeMode ? "tree" : "chart") + " | [s] sort=" + sort + " | [n] goal" + " | [N] project | [t] tag")
-		).length(1);
+				}
+			).fill(),
+			hints
+		).spacing(1).length(1);
 
 		if (service.projects.isEmpty()) {
-			return column(header, panel("No Projects yet - press N to create one.").fill());
+			ListElement<String> empty = new ListElement<String>(List.of("No projects yet - press N to create one."))
+				.title("Projects")
+				.rounded()
+				.borderColor(BORDER)
+				.highlightColor(FOCUS_COLOR)
+				.highlightSymbol("> ")
+				.selected(0)
+				.id("chart")
+				.focusable()
+				.onKeyEvent(e -> chartKey(e, List.of()));
+			
+			return column (header, empty.fill());
 		}
 
 		if (treeMode) {
 			List<GoalRow> rows = filteredRows();
-			return column(header, row(treeElement(rows).fill(), previewPanel(rows).length(30)).fill());
+			return column(header, row(treeElement(rows).fill(), previewPanel(rows).length(30)).spacing(1).fill());
 		}
 
 		List<GoalRow> rows = filteredRows();
@@ -412,6 +701,10 @@ public class RfrpApp extends ToolkitApp {
 		ListElement<String> chart = new ListElement<String>(lines)
 			.title("Chart (most spanning on top)")
 			.rounded()
+			.borderColor(ACCENT)
+			.highlightColor(FOCUS_COLOR)
+			.highlightSymbol("> ")
+			.scrollbar()
 			.selected(lines.isEmpty() ? 0 : chartSel)
 			.id("chart")
 			.focusable()
@@ -471,6 +764,11 @@ public class RfrpApp extends ToolkitApp {
 	private EventResult chartKey(KeyEvent e, List<GoalRow> rows) {
 		if (!e.isPressOrRepeat()) {
 			return EventResult.UNHANDLED;
+		}
+
+		if (e.code() == KeyCode.ESCAPE) {
+			focusTabTarget();
+			return EventResult.HANDLED;
 		}
 
 		if (e.hasCtrl() && e.isChar('1')) {
@@ -591,7 +889,10 @@ public class RfrpApp extends ToolkitApp {
 
 		CanvasElement canvas = new CanvasElement()
 			.bounds(0, 0, 100, 60)
+			.halfBlock()
+			.backgroundColor(Color.RESET)
 			.title("Tree")
+			.borderColor(ACCENT)
 			.rounded()
 			.focusable()
 			.id("tree")
@@ -604,23 +905,23 @@ public class RfrpApp extends ToolkitApp {
 	}
 
 	private void drawTree(Context context, List<GoalRow> rows, Map<String, double[]> pos) {
-		double rowH = rows.isEmpty() ? 10 : Math.max(4.0, 56.0 / rows.size());
-		Map<String, GoalRow> byId = new HashMap<>();
-		for (GoalRow row : rows) {
-			byId.put(row.goal().id(), row);
-		}
+		double rowH = rows.isEmpty() ? 10 : Math.max(6.0, 52.0 / rows.size());
 
 		for (int i = 0; i < rows.size(); i++) {
 			GoalRow row = rows.get(i);
-			double x = 3 + row.depth() * 20;
-			double y = 56 - i * rowH;
+			double x = 3 + row.depth() * 18;
+			double y = 52 - i * rowH;
 			double[] off = treeOffsets.getOrDefault(row.goal().id(), new double[] { 0, 0 });
 
 			x += off[0];
 			y += off[1];
 
-			pos.put(row.goal().id(), new double[] { x, y });
-			treePos.put(row.goal().id(), new double[] { x, y });
+			String label = (i == treeSel ? "> " : "- ") + truncate(row.goal().title(), 20);
+			double boxW = Math.max(10, label.length() * 1.3 + 2);
+			double[] p = new double[] { x, y, boxW };
+
+			pos.put(row.goal().id(), p);
+			treePos.put(row.goal().id(), p);
 		}
 
 		for (GoalRow row : rows) {
@@ -635,10 +936,10 @@ public class RfrpApp extends ToolkitApp {
 				continue;
 			}
 
-			double elbowX = p[0] + 14;
-			context.draw(Line.of(p[0] + 14, p[1], elbowX, p[1], Color.MAGENTA));
-			context.draw(Line.of(elbowX, p[1], elbowX, c[1], Color.MAGENTA));
-			context.draw(Line.of(elbowX, c[1], c[0], c[1], Color.MAGENTA));
+			double elbowX = p[0] + p[2] + 1;
+			context.draw(Line.of(p[0] + p[2], p[1], elbowX, p[1], ACCENT));
+			context.draw(Line.of(elbowX, p[1], elbowX, c[1], ACCENT));
+			context.draw(Line.of(elbowX, c[1], c[0] - 1, c[1], ACCENT));
 		}
 
 		for (int i = 0; i < rows.size(); i++) {
@@ -649,13 +950,30 @@ public class RfrpApp extends ToolkitApp {
 			}
 
 			String label = (i == treeSel ? "> " : "- ") + truncate(row.goal().title(), 20);
-			context.print(p[0], p[1], label);
+			Color edge = i == treeSel ? FOCUS_COLOR : ACCENT;
+
+			double x1 = p[0] - 1;
+			double x2 = p[0] + p[2];
+			double y1 = p[1] - 2.2;
+			double y2 = p[1] + 2.2;
+
+			context.draw(Line.of(x1, y2, x2, y2, edge));
+			context.draw(Line.of(x1, y1, x2, y1, edge));
+			context.draw(Line.of(x1, y1, x1, y2, edge));
+			context.draw(Line.of(x2, y1, x2, y2, edge));
+
+			Style style = i == treeSel ? Style.create().fg(Color.WHITE).bold() : Style.create().fg(Color.GRAY);
+			context.print(p[0], p[1], dev.tamboui.text.Line.from(Span.styled(label, style)));
 		}
 	}
 
 	private Panel previewPanel(List<GoalRow> rows) {
 		if (rows.isEmpty()) {
-			return panel("Goal", text("[none]"));
+			return panel("Goal", text("[none]"))
+				.rounded()
+				.borderColor(BORDER)
+				.focusedBorderColor(FOCUS_COLOR)
+				.padding(1);
 		}
 
 		GoalFile goal = rows.get(Math.min(treeSel, rows.size() - 1)).goal();
@@ -667,14 +985,24 @@ public class RfrpApp extends ToolkitApp {
 		List<String> tags = service.tagNames(goal);
 		lines.add(text("Tags: " + (tags.isEmpty() ? "-" : String.join(", ", tags))));
 		lines.add(text("Status: " + goal.status() + (service.isOverdue(goal) ? " | OVERDUE!" : "")));
-		lines.add(text("[enter] details | drag node | [up/down] navigate"));
+		lines.add(clickable("[enter] More Details", "preview-more-details", () -> openDetail(goal)));
+		lines.add(text("drag node | [up/down] navigate").dim());
 
-		return panel("Goal", lines.toArray(Element[]::new));
+		return panel("Goal", lines.toArray(Element[]::new))
+			.rounded()
+			.borderColor(BORDER)
+			.focusedBorderColor(FOCUS_COLOR)
+			.padding(1);
 	}
 
 	private EventResult treeKey(KeyEvent e, List<GoalRow> rows) {
 		if (!e.isPressOrRepeat()) {
 			return EventResult.UNHANDLED;
+		}
+
+		if (e.code() == KeyCode.ESCAPE) {
+			focusTabTarget();
+			return EventResult.HANDLED;
 		}
 
 		if (e.hasCtrl() && e.isChar('1')) {
@@ -727,11 +1055,6 @@ public class RfrpApp extends ToolkitApp {
 	}
 
 	private EventResult treeMouse(MouseEvent e, List<GoalRow> rows, Map<String, double[]> pos) {
-		// Map terminal changes between coordinate systems, so choose the closer mapping.
-		double best = Double.MAX_VALUE;
-		String bestId = null;
-		int bestIndex = -1;
-		boolean bestFlip = false;
 		Rect area = renderedAreaOfTree();
 
 		if (area == null || area.width() <= 0 || area.height() <= 0) {
@@ -742,6 +1065,31 @@ public class RfrpApp extends ToolkitApp {
 		double myDirect = (e.y() - area.y()) * 60.0 / area.height();
 		double myFlip = 60.0 - myDirect;
 
+		boolean dragging = e.kind() != null && e.kind().name().contains("DRAG");
+
+		if (dragging) {
+			if (dragGoalId == null) {
+				return EventResult.UNHANDLED;
+			}
+
+			double my = dragFlip ? myFlip : myDirect;
+			treeOffsets.put(dragGoalId, new double[] { dragStartOffX + (mx - dragStartMx), dragStartOffY + (my - dragStartMy) });
+
+			return EventResult.HANDLED;
+		}
+
+		if (e.isRelease()) {
+			boolean wasDragging = dragGoalId != null;
+			dragGoalId = null;
+
+			return wasDragging ? EventResult.HANDLED : EventResult.UNHANDLED;
+		}
+
+		if (!e.isPress()) {
+			return EventResult.UNHANDLED;
+		}
+
+		// Check whether the user actually clicked a node (in either y-direction)
 		for (int i = 0; i < rows.size(); i++) {
 			String id = rows.get(i).goal().id();
 			double[] p = pos.get(id);
@@ -754,32 +1102,24 @@ public class RfrpApp extends ToolkitApp {
 				continue;
 			}
 
-			double d1 = Math.hypot(mx - p[0], myDirect - p[1]);
-			double d2 = Math.hypot(mx - p[0], myFlip - p[1]);
-			double d = Math.min(d1, d2);
+			double boxW = p.length > 2 ? p[2] : 24;
+			boolean inX = mx >= p[0] && mx <= p[0] + boxW + 2;
+			boolean directHit = inX && Math.abs(myDirect - p[1]) <= 3.5;
+			boolean flipHit = inX && Math.abs(myFlip - p[1]) <= 3.5;
 
-			if (d < best) {
-				best = d;
-				bestId = id;
-				bestIndex = i;
+			if (directHit || flipHit) {
+				treeSel = i;
+				dragGoalId = id;
+				dragFlip = flipHit && !directHit;
+				dragStartMx = mx;
+				dragStartMy = dragFlip ? myFlip : myDirect;
+				
+				double[] off = treeOffsets.getOrDefault(id, new double[] { 0, 0 });
+				dragStartOffX = off[0];
+				dragStartOffY = off[1];
+
+				return EventResult.HANDLED;
 			}
-		}
-
-		boolean dragging = e.kind() != null && e.kind().name().contains("DRAG");
-		if (bestId != null && (e.isPress() || dragging)) {
-			treeSel = bestIndex;
-
-			if (dragging) {
-				double[] basePos = treePos.getOrDefault(bestId, new double[] { 0, 0 });
-				double my = bestFlip ? myFlip : myDirect;
-				treeOffsets.put(bestId, new double[] { mx - basePos[0], my - basePos[1] });
-			}
-
-			if (e.isPress()) {
-				openDetail(rows.get(bestIndex).goal());
-			}
-
-			return EventResult.HANDLED;
 		}
 
 		return EventResult.UNHANDLED;
@@ -820,10 +1160,12 @@ public class RfrpApp extends ToolkitApp {
 		List<String> lines = new ArrayList<>();
 
 		lines.add("Project: " + service.projectName(service.goalProjectId.get(goal.id())));
-		lines.add("Status: " + goal.status() + " | Assignee: " + (goal.assignedTo().name().isBlank() ? "[unknown user]" : goal.assignedTo()));
+		lines.add("Status: " + goal.status());
+		lines.add("Assignee: " + (goal.assignedTo().name().isBlank() ? "[unknown user]" : goal.assignedTo()));
 		lines.add("Due: " + (goal.dueDate() == null ? "[none]" : goal.dueDate()));
 		lines.add("Tags: " + (service.tagNames(goal).isEmpty() ? "[none]" : String.join(", ", service.tagNames(goal))));
 		lines.add("");
+		lines.add("Description:");
 		lines.add(goal.desc() == null || goal.desc().isBlank() ? "[no description]" : goal.desc());
 		lines.add("");
 		lines.add("Subgoals:");
@@ -852,7 +1194,8 @@ public class RfrpApp extends ToolkitApp {
 		}
 
 		lines.add("");
-		lines.add("Created " + goal.createdAt() + " by " + goal.createdBy() + " | Updated " + goal.updatedAt() + " by " + goal.updatedBy());
+		lines.add("Created " + goal.createdAt() + " by " + goal.createdBy());
+		lines.add("Updated " + goal.updatedAt() + " by " + goal.updatedBy());
 
 		List<TextElement> hist = new ArrayList<>();
 		for (StatusHistoryEntry h : goal.statusHistory()) {
@@ -878,10 +1221,28 @@ public class RfrpApp extends ToolkitApp {
 		}
 
 		lines.add("");
-		lines.add("[e]dit | [a]rchive/restore | [<][>] status | [d]elete | [esc] close");
-
-		ListElement<String> body = new ListElement<String>(lines).displayOnly().scrollbar();
-		return dialog(goal.title(), body)
+		
+		List<String> wrapped = wrapLines(lines, Math.max(30, dialogWidth() - 6));
+		ListElement<String> body = new ListElement<String>(wrapped).displayOnly().borderColor(BORDER).scrollbar().stickyScroll().fill();
+		
+		Element actions = row(
+			clickable("[e] edit", "detail-edit", () -> openGoalEditor(goal, null)),
+			text(" | ").dim(),
+			clickable("[a] archive/restore", "detail-archive", () -> toggleGoalArchive(goal)),
+			text(" | ").dim(),
+			clickable("[<] previous status", "detail-prev", () -> moveStatus(goal, false)),
+			text(" | ").dim(),
+			clickable("[>] next status", "detail-next", () -> moveStatus(goal, true)),
+			text(" | ").dim(),
+			clickable("[d] delete", "detail-delete", () -> {
+				pendingDeleteGoalId = goal.id();
+				overlay = Overlay.CONFIRM_DELETE;
+			}),
+			text(" | ").dim(),
+			clickable("[esc] close", "detail-close", () -> overlay = Overlay.NONE)
+		).spacing(0);
+		
+		return styled(dialog(goal.title(), column(body, actions))
 			.rounded()
 			.onCancel(() -> overlay = Overlay.NONE)
 			.onKeyEvent(e -> {
@@ -916,38 +1277,51 @@ public class RfrpApp extends ToolkitApp {
 				}
 
 				return EventResult.UNHANDLED;
-			});
+			}));
 	}
 
 	private DialogElement confirmDialog() {
 		String what = pendingDeleteGoalId != null ? "Delete goal " + service.goalTitle(pendingDeleteGoalId) + " permanently?" : "Delete project " + service.projectName(pendingDeleteProjectId) + " and all of its goals permanently?";
-		return dialog("Confirm", text(what), text("[enter] confirm | [esc] cancel"))
-			.rounded()
-			.onConfirm(() -> {
-				try {
-					if (pendingDeleteGoalId != null) {
-						service.deleteGoal(pendingDeleteGoalId);
-						status = "Goal deleted.";
-					} else if (pendingDeleteProjectId != null) {
-						service.deleteProject(pendingDeleteProjectId);
-						selectedProjectId = "";
-						ensureProject();
-						status = "Project deleted.";
-					}
-				} catch (Exception e) {
-					status = "Error: " + e.getMessage();
-				}
+		
+		Element buttons = row(
+			clickable("[enter] confirm", "confirm-yes", this::performConfirmedDelete),
+			text(" | ").dim(),
+			clickable("[esc] cancel", "confirm-no", this::cancelConfirmedDelete)
+		).spacing(0);
 
-				pendingDeleteGoalId = null;
-				pendingDeleteProjectId = null;
-				overlay = Overlay.NONE;
-				saveUIPrefs();
-			})
-			.onCancel(() -> {
-				pendingDeleteGoalId = null;
-				pendingDeleteProjectId = null;
-				overlay = detailGoal != null ? Overlay.DETAIL : Overlay.NONE;
-			});
+		return styled(dialog("Confirm", text(what), buttons)
+			.rounded()
+			.onConfirm(this::performConfirmedDelete)
+			.onCancel(this::cancelConfirmedDelete)
+		);
+	}
+
+	private void performConfirmedDelete() {
+		try {
+			if (pendingDeleteGoalId != null) {
+				service.deleteGoal(pendingDeleteGoalId);
+				status = "Goal deleted.";
+				detailGoal = null;
+			} else if (pendingDeleteProjectId != null) {
+				service.deleteProject(pendingDeleteProjectId);
+				selectedProjectId = "";
+				ensureProject();
+				status = "Project deleted.";
+			}
+		} catch (Exception e) {
+			status = "Error: " + e.getMessage();
+		}
+
+		pendingDeleteGoalId = null;
+		pendingDeleteProjectId = null;
+		overlay = Overlay.NONE;
+		saveUIPrefs();
+	}
+
+	private void cancelConfirmedDelete() {
+		pendingDeleteGoalId = null;
+		pendingDeleteProjectId = null;
+		overlay = detailGoal != null ? Overlay.DETAIL : Overlay.NONE;
 	}
 
 	private DialogElement helpDialog() {
@@ -964,9 +1338,10 @@ public class RfrpApp extends ToolkitApp {
 			"",
 			"Detail:    [e] edit | [a] archive/restore | [</>] status | [d] delete"
 		);
-		return dialog("Help", new ListElement<String>(lines).displayOnly())
+
+		return styled(dialog("Help", new ListElement<String>(lines).displayOnly().borderColor(BORDER).scrollbar())
 			.rounded()
-			.onCancel(() -> overlay = Overlay.NONE);
+			.onCancel(() -> overlay = Overlay.NONE));
 	}
 
 	// Editors
@@ -1021,172 +1396,259 @@ public class RfrpApp extends ToolkitApp {
 			files = String.join("; ", fs);
 		}
 
-		var b = FormState.builder()
-			.textField("title", goal == null ? "" : goal.title())
-			.textField("description", goal == null ? "" : goal.desc())
-			.selectField("status", List.of("PENDING", "DOING", "REVIEW", "DONE"), statusIndex)
-			.textField("assignedTo", goal == null ? settings.user().name() : (goal.assignedTo() == null ? "" : goal.assignedTo().name()))
-			.textField("dueDate", goal != null && goal.dueDate() != null ? goal.dueDate().toString() : "")
-			.textField("tags", tags)
-			.textField("required", required)
-			.textField("urls", urls)
-			.textField("files", files);
-		
-		if (goal == null) {
-			b.selectField("project", projectNames, projectIndex);
-		}
+		goalTitleInput = new TextInputState(goal == null ? "" : goal.title());
+		goalDescInput = new TextAreaState(goal == null ? "" : goal.desc());
+		goalStatusInput = new SelectFieldState(List.of("PENDING", "DOING", "REVIEW", "DONE"), statusIndex);
+		goalProjectInput = new SelectFieldState(projectNames, projectIndex);
+		goalAssignedInput = new TextInputState(goal == null ? settings.user().name() : (goal.assignedTo() == null ? "" : goal.assignedTo().name()));
+		goalDueInput = new TextInputState(goal != null && goal.dueDate() != null ? goal.dueDate().toString() : "");
+		goalTagsInput = new TextInputState(tags);
+		goalRequiredInput = new TextInputState(required);
+		goalUrlsInput = new TextInputState(urls);
+		goalFilesInput = new TextInputState(files);
 
-		editorForm = b.build();
 		overlay = Overlay.GOAL_EDITOR;
 	}
 
-	private DialogElement goalEditorDialog() {
-		FormElement form = new FormElement(editorForm)
-				.field("title", "Title", Validators.required())
-				.field("description", "Description", FieldType.TEXT_AREA)
-				.field("status", "Status", FieldType.SELECT);
+	private FormFieldElement editorTextField(String label, TextInputState state, String id, Runnable submit, Runnable cancel) {
+		return formField(label, state)
+			.id(id)
+			.labelWidth(18)
+			.rounded()
+			.borderColor(BORDER)
+			.focusedBorderColor(FOCUS_COLOR)
+			.onSubmit(submit)
+			.onKeyEvent(e -> {
+				if (e.code() == KeyCode.ESCAPE) {
+					cancel.run();
+					return EventResult.HANDLED;
+				}
 
-		if (editingGoal == null) {
-			form = form.field("project", "Project", FieldType.SELECT);
-		}
-
-		form = form
-				.field("assignedTo", "Assigned to")
-				.field("dueDate", "Due date")
-				.field("tags", "Tags (comma-separated, order = priority)")
-				.field("required", "Subgoals (comma-separated)")
-				.field("urls", "URLs (semicolon-separated)")
-				.field("files", "Files (semicolon-separated, relative to source)")
-				.rounded()
-				.submitOnEnter(true)
-				.onSubmit(fs -> saveGoalEditor(fs));
-		return dialog(editingGoal == null ? "New goal" : "Edit goal", form)
-				.rounded()
-				.onCancel(() -> overlay = editingGoal != null ? Overlay.DETAIL : Overlay.NONE);
+				return EventResult.UNHANDLED;
+			});
 	}
 
-	private void saveGoalEditor(FormState fs) {
+	private FormFieldElement editorSelectField(String label, SelectFieldState state, String id, Runnable submit, Runnable cancel) {
+		return formField(label, state)
+			.id(id)
+			.labelWidth(18)
+			.rounded()
+			.borderColor(BORDER)
+			.focusedBorderColor(FOCUS_COLOR)
+			.onSubmit(submit)
+			.onKeyEvent(e -> {
+				if (e.code() == KeyCode.ESCAPE) {
+					cancel.run();
+					return EventResult.HANDLED;
+				}
+
+				return EventResult.UNHANDLED;
+			});
+	}
+
+	private TextAreaElement editorTextArea(TextAreaState state, String id, Runnable cancel) {
+		return textArea(state)
+			.id(id)
+			.wrapWord()
+			.rounded()
+			.borderColor(BORDER)
+			.onKeyEvent(e -> {
+				if (e.code() == KeyCode.ESCAPE) {
+					cancel.run();
+					return EventResult.HANDLED;
+				}
+
+				return EventResult.UNHANDLED;
+			});
+	}
+
+	private DialogElement goalEditorDialog() {
+		Runnable cancel = () -> overlay = editingGoal != null ? Overlay.DETAIL : Overlay.NONE;
+		List<Element> fields = new ArrayList<>();
+		
+		fields.add(editorTextField("Title", goalTitleInput, "goal-title", this::saveGoalEditor, cancel));
+		fields.add(text("Description").bold());
+		fields.add(editorTextArea(goalDescInput, "goal-desc", cancel));
+		fields.add(editorSelectField("Status", goalStatusInput, "goal-status", this::saveGoalEditor, cancel));
+		
+		if (editingGoal == null) {
+			fields.add(editorSelectField("Project", goalProjectInput, "goal-project", this::saveGoalEditor, cancel));
+		}
+
+		fields.add(editorTextField("Assigned to", goalAssignedInput, "goal-assigned", this::saveGoalEditor, cancel));
+		fields.add(editorTextField("Due date", goalDueInput, "goal-due", this::saveGoalEditor, cancel));
+		fields.add(editorTextField("Tags (comma-separated, order = priority)", goalTagsInput, "goal-tags", this::saveGoalEditor, cancel));
+		fields.add(editorTextField("Subgoals (comma-separated)", goalRequiredInput, "goal-required", this::saveGoalEditor, cancel));
+		fields.add(editorTextField("URLs (semicolon-separated)", goalUrlsInput, "goal-urls", this::saveGoalEditor, cancel));
+		fields.add(editorTextField("Files (semicolon-separated, relative to source)", goalFilesInput, "goal-files", this::saveGoalEditor, cancel));
+		
+		Element body = scrollable(column(fields.toArray(new Element[0])).spacing(1)).fill();
+		
+		return styled(dialog(editingGoal == null ? "New goal" : "Edit goal", body)
+			.rounded()
+			.onCancel(cancel));
+	}
+
+	private void saveGoalEditor() {
 		try {
-			LocalDateTime dueDate = parseDateTime(fs.textValue("dueDate"));
-			Status status = Status.valueOf(fs.selectValue("status"));
-			
-			List<String> tagIds = service.resolveTagIdsByName(split(fs.textValue("tags"), ","));
-			List<String> requiredIds = service.resolveGoalIdsByTitle(split(fs.textValue("required"), ","));
+			if (goalTitleInput.text().isBlank()) {
+				status = "Error: Title is required";
+				return;
+			}
+
+			LocalDateTime dueDate = parseDateTime(goalDueInput.text());
+			Status status = Status.valueOf(goalStatusInput.selectedValue());
+
+			List<String> tagIds = service.resolveTagIdsByName(split(goalTagsInput.text(), ","));
+			List<String> requiredIds = service.resolveGoalIdsByTitle(split(goalRequiredInput.text(), ","));
 
 			User user = user();
 			List<UrlRef> urls = new ArrayList<>();
-			for (String u : split(fs.textValue("urls"), ";")) {
+			for (String u : split(goalUrlsInput.text(), ";")) {
 				urls.add(new UrlRef(u, "", null, user));
 			}
 
 			List<FileRef> files = new ArrayList<>();
-			for (String f : split(fs.textValue("files"), ";")) {
+			for (String f : split(goalFilesInput.text(), ";")) {
 				files.add(new FileRef(f, "", null, user));
 			}
 
 			if (editingGoal == null) {
-				int pIndex = fs.selectIndex("project");
+				int pIndex = goalProjectInput.selectedIndex();
 				String pid = editorProjectIds.get(Math.max(0, Math.min(pIndex, editorProjectIds.size() - 1)));
-				service.createGoal(pid, new GoalDraft(fs.textValue("title"), fs.textValue("description"), status, parseAssignee(fs.textValue("assignedTo")), dueDate, requiredIds, tagIds, urls, files), user);
+				service.createGoal(pid, new GoalDraft(goalTitleInput.text(), goalDescInput.text(), status, parseAssignee(goalAssignedInput.text()), dueDate, requiredIds, tagIds, urls, files), user);
 			} else {
-				service.updateGoalFields(editingGoal.id(), fs.textValue("title"), fs.textValue("description"), parseAssignee(fs.textValue("assignedTo")), dueDate, requiredIds, urls, files, user);
+				service.updateGoalFields(editingGoal.id(), goalTitleInput.text(), goalDescInput.text(), parseAssignee(goalAssignedInput.text()), dueDate, requiredIds, urls, files, user);
 				service.setTags(editingGoal.id(), tagIds, user);
 				service.setStatus(editingGoal.id(), status, user);
 			}
+
+			this.status = "Saved.";
+			overlay = Overlay.NONE;
+			detailGoal = editingGoal;
 		} catch (Exception e) {
 			status = "Error: " + e.getMessage();
 		}
 	}
 
 	private void openProjectEditor() {
-		projectForm = FormState.builder()
-			.textField("name", "")
-			.textField("description", "")
-			.build();
+		projectNameInput = new TextInputState("");
+		projectDescInput = new TextAreaState("");
+
 		overlay = Overlay.PROJECT_EDITOR;
 	}
 
-	private DialogElement projectEditorDialog() {
-		FormElement form = new FormElement(projectForm)
-			.field("name", "Name", Validators.required())
-			.field("description", "Description", FieldType.TEXT_AREA)
-			.rounded()
-			.submitOnEnter(true)
-			.onSubmit(fs -> {
-				try {
-					ProjectFile p = service.createProject(fs.textValue("name"), fs.textValue("description"), user());
-					selectedProjectId = p.id();
+	private void saveProjectEditor() {
+		try {
+			if (projectNameInput.text().isBlank()) {
+				status = "Error: Name is required";
+				return;
+			}
 
-					status = "Project created.";
-					overlay = Overlay.NONE;
-					saveUIPrefs();
-				} catch (Exception e) {
-					status = "Error: " + e.getMessage();
-				}
-			});
-		return dialog("New project", form)
+			ProjectFile p = service.createProject(projectNameInput.text(), projectDescInput.text(), user());
+			
+			selectedProjectId = p.id();
+			status = "Project created.";
+			overlay = Overlay.NONE;
+			saveUIPrefs();
+		} catch (Exception e) {
+			status = "Error: " + e.getMessage();
+		}
+	}
+
+	private DialogElement projectEditorDialog() {
+		Runnable cancel = () -> overlay = Overlay.NONE;
+
+		Element body = scrollable(column(
+			editorTextField("Name", projectNameInput, "project-name", this::saveProjectEditor, cancel),
+			text("Description").bold(),
+			editorTextArea(projectDescInput, "project-desc", cancel)
+		).spacing(1)).fill();
+
+		return styled(dialog("New project", body)
 			.rounded()
-			.onCancel(() -> overlay = Overlay.NONE);
+			.onCancel(cancel));
 	}
 
 	private void openTagEditor() {
-		tagForm = FormState.builder()
-			.textField("name", "")
-			.textField("excludes", "")
-			.build();
+		tagNameInput = new TextInputState("");
+		tagExcludesInput = new TextInputState("");
+
 		overlay = Overlay.TAG_EDITOR;
 	}
 
+	private void saveTagEditor() {
+		try {
+			if (tagNameInput.text().isBlank()) {
+				status = "Error: Tag name is required";
+				return;
+			}
+
+			service.createTag(tagNameInput.text(), split(tagExcludesInput.text(), ","), user());
+
+			status = "Tag created.";
+			overlay = Overlay.NONE;
+		} catch (Exception e) {
+			status = "Error: " + e.getMessage();
+		}
+	}
+
 	private DialogElement tagEditorDialog() {
-		FormElement form = new FormElement(tagForm)
-			.field("name", "Tag name", Validators.required())
-			.field("excludes", "Mutually exclusive with (comma tag names)")
+		Runnable cancel = () -> overlay = Overlay.NONE;
+
+		Element body = scrollable(column(
+			editorTextField("Tag name", tagNameInput, "tag-name", this::saveTagEditor, cancel),
+			editorTextField("Mutually exclusive with (comma tag names)", tagExcludesInput, "tag-excludes", this::saveTagEditor, cancel)
+		).spacing(1)).fill();
+
+		return styled(dialog("New tag", body)
 			.rounded()
-			.submitOnEnter(true)
-			.onSubmit(fs -> {
-				try {
-					service.createTag(fs.textValue("name"), split(fs.textValue("excludes"), ","), user());
-					status = "Tag created.";
-					overlay = Overlay.NONE;
-				} catch (Exception e) {
-					status = "Error: " + e.getMessage();
-				}
-			});
-		return dialog("New tag", form)
-			.rounded()
-			.onCancel(() -> overlay = Overlay.NONE);
+			.onCancel(cancel));
 	}
 
 	private void openProfile() {
-		profileForm = FormState.builder()
-			.textField("username", settings.user().name())
-			.textField("email", settings.user().email())
-			.build();
+		profileUsernameInput = new TextInputState(settings.user().name());
+		profileEmailInput = new TextInputState(settings.user().email());
+
 		overlay = Overlay.PROFILE;
 	}
 
-	private DialogElement profileDialog() {
-		FormElement form = new FormElement(profileForm)
-			.field("username", "Username", Validators.required())
-			.field("email", "Email", Validators.required(), Validators.email())
-			.rounded()
-			.submitOnEnter(true)
-			.onSubmit(fs -> {
-				try {
-					User user = new User(fs.textValue("username").trim(), fs.textValue("email").trim());
-					settings = settings.withUser(user);
-					store.save(settings);
+	private void saveProfile() {
+		try {
+			String name = profileUsernameInput.text().trim();
+			String email = profileEmailInput.text().trim();
 
-					status = "Profile saved.";
-					overlay = Overlay.NONE;
-				} catch (Exception e) {
-					status = "Error: " + e.getMessage();
-				}
-			});
-		Element body = column(form, text("Config file: " + store.file()), text("Last source: " + service.root()));
-		return dialog("Profile - " + settings.user().name(), body)
+			if (name.isBlank() || email.isBlank()) {
+				status = "Error: Username and email are required";
+				return;
+			}
+
+			if (!email.contains("@")) {
+				status = "Error: Invalid email";
+				return;
+			}
+
+			settings = settings.withUser(new User(name, email));
+			store.save(settings);
+
+			status = "Profile saved.";
+			overlay = Overlay.NONE;
+		} catch (Exception e) {
+			status = "Error: " + e.getMessage();
+		}
+	}
+
+	private DialogElement profileDialog() {
+		Runnable cancel = () -> overlay = Overlay.NONE;
+		Element body = column(
+			scrollable(column(editorTextField("Username", profileUsernameInput, "profile-username", this::saveProfile, cancel), editorTextField("Email", profileEmailInput, "profile-email", this::saveProfile, cancel)).spacing(1)).fill(),
+			text("Config file: " + store.file()),
+			text("Last source: " + service.root())
+		).spacing(1);
+
+		return styled(dialog("Profile - " + settings.user().name(), body)
 			.rounded()
-			.onCancel(() -> overlay = Overlay.NONE);
+			.onCancel(cancel));
 	}
 
 	// Actions
@@ -1247,7 +1709,7 @@ public class RfrpApp extends ToolkitApp {
 			settings = settings.withLastTab(tab == 1 ? "projects" : "dashboard")
 				.withDashboardSort(sort.name())
 				.withSelectedProjectId(selectedProjectId)
-				.withProjectsView(treeMode ? "tree" : "chart")
+				.withProjectsView(treeMode ? "Switch to Chart" : "Switch to Tree")
 				.withShowArchived(showArchived);
 			store.save(settings);
 		} catch (Exception e) {
