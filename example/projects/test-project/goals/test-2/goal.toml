@@ -1,0 +1,31 @@
+formatVersion = 1
+id = "3a3053fc-c2af-4c58-81a5-e7a349b04e36"
+title = "test 2"
+desc = ""
+status = "PENDING"
+requiredGoalIds = []
+createdAt = 2026-12-27T20:50:52.595887-08:00
+updatedAt = 2026-12-27T20:50:52.595887-08:00
+tags = []
+urlRefs = []
+fileRefs = []
+
+[assignedTo]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[createdBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[updatedBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[[statusHistory]]
+status = "PENDING"
+enteredAt = 2026-12-27T20:50:52.595887-08:00
+
+[statusHistory.by]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"

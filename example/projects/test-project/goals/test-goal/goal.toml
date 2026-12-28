@@ -5,7 +5,8 @@ desc = "test"
 status = "DOING"
 requiredGoalIds = []
 createdAt = 2026-12-27T17:19:49.0578-08:00
-updatedAt = 2026-12-27T17:19:49.0578-08:00
+updatedAt = 2026-12-27T20:51:11.891469-08:00
+archivedAt = 2026-12-27T20:51:11.891438-08:00
 tags = []
 urlRefs = []
 fileRefs = []
@@ -19,6 +20,10 @@ name = "bhlcusd"
 email = "bhlcusd@gmail.com"
 
 [updatedBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[archivedBy]
 name = "bhlcusd"
 email = "bhlcusd@gmail.com"
 
