@@ -1,3 +1,8 @@
+# Release v1.0.1
+What's new:
+ - Fix CI issues with reflection
+ - Fix issue where an empty path is not accepted for `rfrp init`
+
 # Release v1.0.0
 What's new:
  - Source: A directory where rfrp is based upon - all files related to an "instance" of rfrp is stored inside the Source directory
