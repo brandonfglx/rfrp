@@ -1,3 +1,8 @@
+# Release v1.0.4
+What's new:
+ - Fixed issues with dialogs not accepting arrow keys, mouse clicks, or mouse drags
+ - Fixed some NullPointerExceptions that occur when navigating dialogs
+
 # Release v1.0.3
 What's new:
  - Fixed missing tamboui classes in binary executable
