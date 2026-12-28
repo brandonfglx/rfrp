@@ -15,7 +15,17 @@ public record GoalFile(int formatVersion, String id, String title, String desc, 
 	}
 
 	public GoalFile normalize() {
-		return new GoalFile(formatVersion, id == null ? "" : id, title == null ? "" : title, desc == null ? "" : desc, Status.PENDING, assignedTo, dueDate, requiredGoalIds == null ? new ArrayList<>() : requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags == null ? new ArrayList<>() : tags, statusHistory == null ? new ArrayList<>() : statusHistory, urlRefs == null ? new ArrayList<>() : urlRefs, fileRefs == null ? new ArrayList<>() : fileRefs);
+		return new GoalFile(formatVersion, id == null ? "" : id, title == null ? "" : title, desc == null ? "" : desc,
+			status == null ? Status.PENDING : status,
+			assignedTo == null ? new User() : assignedTo, dueDate,
+			requiredGoalIds == null ? new ArrayList<>() : requiredGoalIds, createdAt,
+			createdBy == null ? new User() : createdBy, updatedAt,
+			updatedBy == null ? new User() : updatedBy, archivedAt,
+			archivedBy == null ? new User() : archivedBy,
+			tags == null ? new ArrayList<>() : tags,
+			statusHistory == null ? new ArrayList<>() : statusHistory,
+			urlRefs == null ? new ArrayList<>() : urlRefs,
+			fileRefs == null ? new ArrayList<>() : fileRefs);
 	}
 
 	public GoalFile withUpdatedAt(OffsetDateTime updatedAt) {
@@ -23,6 +33,26 @@ public record GoalFile(int formatVersion, String id, String title, String desc, 
 	}
 
 	public GoalFile withUpdatedBy(User updatedBy) {
+		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+	}
+
+	public GoalFile withHistory(List<StatusHistoryEntry> history) {
+		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+	}
+
+	public GoalFile withTags(List<TagRef> tags) {
+		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+	}
+
+	public GoalFile withArchivedAt(OffsetDateTime archivedAt) {
+		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+	}
+
+	public GoalFile withArchivedBy(User archivedBy) {
+		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+	}
+
+	public GoalFile withRequiredGoalIds(List<String> requiredGoalIds) {
 		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
 	}
 }
