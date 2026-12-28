@@ -1,3 +1,7 @@
+# Release v1.0.2
+What's new:
+ - Fixed `jpak pak` not using `reflect-config.json`
+
 # Release v1.0.1
 What's new:
  - Fix CI issues with reflection

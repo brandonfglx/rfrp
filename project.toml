@@ -1,6 +1,6 @@
 [project]
 name = "rfrp"
-version = "1.0.1"
+version = "1.0.2"
 lang = "java"
 
 [lang]
@@ -9,6 +9,7 @@ release = "25"
 output = "{build}/classes/net/froglux/rfrp"
 jdk-vendor = "graalvm"
 jdk-version = "25"
+pak-native = ["{native-image}", "-cp", "{run_classpath}", "-H:Name={native_bin}", "-H:ReflectionConfigurationFiles=native-image/reflect-config.json", "{main}"]
 
 [deps]
 "info.picocli:picocli" = "4.7.7"
