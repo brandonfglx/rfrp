@@ -34,6 +34,8 @@ import dev.tamboui.tui.TuiConfig;
 import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.KeyEvent;
 import dev.tamboui.tui.event.MouseEvent;
+import dev.tamboui.tui.event.MouseEventKind;
+import dev.tamboui.toolkit.elements.ScrollableElement;
 import dev.tamboui.widgets.canvas.Context;
 import dev.tamboui.widgets.canvas.shapes.Line;
 import dev.tamboui.toolkit.elements.FormFieldElement;
@@ -75,7 +77,9 @@ public class RfrpApp extends ToolkitApp {
 	}
 
 	private DialogElement styled(DialogElement dialog) {
-		return dialog.rounded().borderColor(ACCENT).id("overlay-dialog").focusable().width(dialogWidth()).padding(0).spacing(1);
+		DialogElement styledDialog = dialog.rounded().borderColor(ACCENT).id("overlay-dialog").focusable().width(dialogWidth()).padding(0).spacing(1);
+		lastDialog = styledDialog;
+		return styledDialog;
 	}
 
 	private final RfrpService service;
@@ -97,6 +101,8 @@ public class RfrpApp extends ToolkitApp {
 	private int chartSel;
 	private int treeSel;
 	private CanvasElement treeCanvas;
+	private DialogElement lastDialog;
+	private ScrollableElement activeFormScroll;
 	private Overlay lastRenderedOverlay = Overlay.NONE;
 	private final Map<String, double[]> treePos = new HashMap<>();
 	private final Map<String, double[]> treeOffsets = new HashMap<>();
@@ -178,6 +184,25 @@ public class RfrpApp extends ToolkitApp {
 				if (event instanceof KeyEvent keyEvent && keyEvent.code() == KeyCode.ESCAPE && overlay == Overlay.NONE) {
 					focusTabTarget();
 					return EventResult.HANDLED;
+				}
+
+				if (event instanceof MouseEvent me && overlay != Overlay.NONE) {
+					Rect area = lastDialog == null ? null : lastDialog.renderedArea();
+					boolean inside = area != null && !area.isEmpty() && area.contains(me.x(), me.y());
+					boolean editor = overlay == Overlay.GOAL_EDITOR || overlay == Overlay.PROJECT_EDITOR || overlay == Overlay.TAG_EDITOR || overlay == Overlay.PROFILE;
+					
+					if (me.kind() == MouseEventKind.SCROLL_UP || me.kind() == MouseEventKind.SCROLL_DOWN) {
+						if (editor && activeFormScroll != null && inside) {
+							activeFormScroll.state().scrollBy(me.kind() == MouseEventKind.SCROLL_UP ? -3 : 3);
+							return EventResult.HANDLED;
+						}
+						
+						if (!inside) {
+							return EventResult.HANDLED;
+						}
+					} else if ((me.isPress() || me.kind() == MouseEventKind.DRAG) && !inside) {
+						return EventResult.HANDLED;
+					}
 				}
 
 				return EventResult.UNHANDLED;
@@ -1436,6 +1461,14 @@ public class RfrpApp extends ToolkitApp {
 			.borderColor(BORDER)
 			.focusedBorderColor(FOCUS_COLOR)
 			.onSubmit(submit)
+			.onMouseEvent(e -> {
+				if (e.isPress() && e.isLeftButton()) {
+					state.selectNext();
+					return EventResult.HANDLED;
+				}
+
+				return EventResult.UNHANDLED;
+			})
 			.onKeyEvent(e -> {
 				if (e.code() == KeyCode.ESCAPE) {
 					cancel.run();
@@ -1482,7 +1515,9 @@ public class RfrpApp extends ToolkitApp {
 		fields.add(editorTextField("URLs (semicolon-separated)", goalUrlsInput, "goal-urls", this::saveGoalEditor, cancel));
 		fields.add(editorTextField("Files (semicolon-separated, relative to source)", goalFilesInput, "goal-files", this::saveGoalEditor, cancel));
 		
-		Element body = scrollable(column(fields.toArray(new Element[0])).spacing(1)).fill();
+		ScrollableElement scroller = scrollable(fields.toArray(new Element[0]));
+		activeFormScroll = scroller;
+		Element body = scroller.fill();
 		
 		return styled(dialog(editingGoal == null ? "New goal" : "Edit goal", body)
 			.rounded()
@@ -1559,11 +1594,14 @@ public class RfrpApp extends ToolkitApp {
 	private DialogElement projectEditorDialog() {
 		Runnable cancel = () -> overlay = Overlay.NONE;
 
-		Element body = scrollable(column(
+		ScrollableElement scroller = scrollable(
 			editorTextField("Name", projectNameInput, "project-name", this::saveProjectEditor, cancel),
 			text("Description").bold(),
 			editorTextArea(projectDescInput, "project-desc", cancel)
-		).spacing(1)).fill();
+		);
+
+		activeFormScroll = scroller;
+		Element body = scroller.fill();
 
 		return styled(dialog("New project", body)
 			.rounded()
@@ -1596,10 +1634,12 @@ public class RfrpApp extends ToolkitApp {
 	private DialogElement tagEditorDialog() {
 		Runnable cancel = () -> overlay = Overlay.NONE;
 
-		Element body = scrollable(column(
+		ScrollableElement scroller = scrollable(
 			editorTextField("Tag name", tagNameInput, "tag-name", this::saveTagEditor, cancel),
 			editorTextField("Mutually exclusive with (comma tag names)", tagExcludesInput, "tag-excludes", this::saveTagEditor, cancel)
-		).spacing(1)).fill();
+		);
+		activeFormScroll = scroller;
+		Element body = scroller.fill();
 
 		return styled(dialog("New tag", body)
 			.rounded()
@@ -1640,8 +1680,10 @@ public class RfrpApp extends ToolkitApp {
 
 	private DialogElement profileDialog() {
 		Runnable cancel = () -> overlay = Overlay.NONE;
+		ScrollableElement scroller = scrollable(editorTextField("Username", profileUsernameInput, "profile-username", this::saveProfile, cancel), editorTextField("Email", profileEmailInput, "profile-email", this::saveProfile, cancel));
+		activeFormScroll = scroller;
 		Element body = column(
-			scrollable(column(editorTextField("Username", profileUsernameInput, "profile-username", this::saveProfile, cancel), editorTextField("Email", profileEmailInput, "profile-email", this::saveProfile, cancel)).spacing(1)).fill(),
+			scroller.fill(),
 			text("Config file: " + store.file()),
 			text("Last source: " + service.root())
 		).spacing(1);
