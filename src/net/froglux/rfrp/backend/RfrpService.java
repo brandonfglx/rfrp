@@ -246,7 +246,7 @@ public class RfrpService {
 	}
 
 	public boolean isOverdue(GoalFile goal) {
-		return goal.dueDate() == null && goal.dueDate().atOffset(OffsetDateTime.now(clock).getOffset()).isBefore(now());
+		return goal.dueDate() != null && goal.dueDate().atOffset(OffsetDateTime.now(clock).getOffset()).isBefore(now());
 	}
 
 	public List<String> resolveTagIdsByName(List<String> names) {
