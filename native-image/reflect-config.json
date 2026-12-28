@@ -1,0 +1,21 @@
+[
+  { "name": "net.froglux.rfrp.Main", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.Main$InitCommand", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.Main$OpenCommand", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.Main$ConfigCommand", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.Main$ConfigCommand$SetCommand", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.Main$ConfigCommand$ShowCommand", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredMethods": true, "allPublicMethods": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.User", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.SourceFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.ProjectFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.TagDefFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.GoalFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.TagRef", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.StatusHistoryEntry", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.UrlRef", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.FileRef", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.ActivityEntry", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.ActivityFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.SettingsFile", "allDeclaredConstructors": true, "allPublicConstructors": true, "allDeclaredFields": true, "allPublicFields": true },
+  { "name": "net.froglux.rfrp.backend.Status", "allDeclaredFields": true, "allPublicFields": true, "allDeclaredMethods": true, "allPublicMethods": true }
+]
