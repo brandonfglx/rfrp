@@ -103,6 +103,9 @@ public class RfrpApp extends ToolkitApp {
 	private CanvasElement treeCanvas;
 	private DialogElement lastDialog;
 	private ScrollableElement activeFormScroll;
+	private boolean scrollbarDragging;
+	private int scrollbarStartY;
+	private int scrollbarStartPos;
 	private int formScrollPos;
 	private List<String> editorFieldIds = List.of();
 	private Overlay lastRenderedOverlay = Overlay.NONE;
@@ -189,6 +192,48 @@ public class RfrpApp extends ToolkitApp {
 				}
 
 				if (event instanceof MouseEvent me && overlay != Overlay.NONE) {
+					boolean editorOverlay = overlay == Overlay.GOAL_EDITOR || overlay == Overlay.PROJECT_EDITOR || overlay == Overlay.TAG_EDITOR || overlay == Overlay.PROFILE;
+					
+					if (editorOverlay && activeFormScroll != null) {
+						Rect scrollArea = activeFormScroll.renderedArea();
+						
+						if (scrollArea != null && !scrollArea.isEmpty()) {
+							int barX = scrollArea.x() + scrollArea.width() - 1;
+							
+							if (me.kind() == MouseEventKind.DRAG && scrollbarDragging) {
+								int dy = me.y() - scrollbarStartY;
+								int maxPos = Math.max(0, editorFieldIds.size() - 1);
+								int step = (int) Math.round(dy * (double) Math.max(1, editorFieldIds.size()) / Math.max(1, scrollArea.height()));
+
+								formScrollPos = Math.clamp(scrollbarStartPos + step, 0, maxPos);
+								return EventResult.HANDLED;
+							}
+							
+							if (me.isRelease() && scrollbarDragging) {
+								scrollbarDragging = false;
+								return EventResult.HANDLED;
+							}
+							
+							if (me.isPress() && me.x() == barX && me.y() >= scrollArea.y() && me.y() < scrollArea.y() + scrollArea.height()) {
+								scrollbarDragging = true;
+								scrollbarStartY = me.y();
+								scrollbarStartPos = formScrollPos;
+
+								int content = Math.max(1, activeFormScroll.state().contentLength());
+								int viewport = Math.max(1, activeFormScroll.state().viewportContentLength());
+								int thumbTop = scrollArea.y() + (int) ((double) scrollArea.height() * formScrollPos / Math.max(1, editorFieldIds.size()));
+								int thumbLen = Math.max(1, (int) ((double) scrollArea.height() * viewport / content));
+								
+								if (me.y() < thumbTop) {
+									formScrollPos = Math.max(0, formScrollPos - 6);
+								} else if (me.y() >= thumbTop + thumbLen) {
+									formScrollPos = Math.min(Math.max(0, editorFieldIds.size() - 1), formScrollPos + 6);
+								}
+
+								return EventResult.HANDLED;
+							}
+						}
+					}
 					Rect area = lastDialog == null ? null : lastDialog.renderedArea();
 					boolean inside = area != null && !area.isEmpty() && area.contains(me.x(), me.y());
 					boolean editor = overlay == Overlay.GOAL_EDITOR || overlay == Overlay.PROJECT_EDITOR || overlay == Overlay.TAG_EDITOR || overlay == Overlay.PROFILE;
@@ -1442,7 +1487,7 @@ public class RfrpApp extends ToolkitApp {
 	}
 
 	private FormFieldElement editorTextField(String label, TextInputState state, String id, Runnable submit, Runnable cancel) {
-		return formField(label, state)
+		FormFieldElement field = formField(label, state)
 			.id(id)
 			.labelWidth(18)
 			.rounded()
@@ -1450,6 +1495,30 @@ public class RfrpApp extends ToolkitApp {
 			.focusedBorderColor(FOCUS_COLOR)
 			.onSubmit(submit)
 			.onKeyEvent(e -> handleEditorNavKey(e, cancel));
+		field.onMouseEvent(e -> {
+			if (e.isPress() && e.isLeftButton()) {
+				if (runner() != null) {
+					runner().focusManager().setFocus(id);
+				}
+
+				Rect a = field.renderedArea();
+
+				if (a != null && !a.isEmpty()) {
+					int target = Math.clamp(e.x() - a.x() - 19, 0, state.text().length());
+					state.moveCursorToStart();
+
+					for (int i = 0; i < target; i++) {
+						state.moveCursorRight();
+					}
+				}
+
+				return EventResult.HANDLED;
+			}
+
+			return EventResult.UNHANDLED;
+		});
+		
+		return field;
 	}
 
 	private FormFieldElement editorSelectField(String label, SelectFieldState state, String id, Runnable submit, Runnable cancel) {
@@ -1462,6 +1531,10 @@ public class RfrpApp extends ToolkitApp {
 			.onSubmit(submit)
 			.onMouseEvent(e -> {
 				if (e.isPress() && e.isLeftButton()) {
+					if (runner() != null) {
+						runner().focusManager().setFocus(id);
+					}
+
 					state.selectNext();
 					return EventResult.HANDLED;
 				}
@@ -1472,12 +1545,43 @@ public class RfrpApp extends ToolkitApp {
 	}
 
 	private TextAreaElement editorTextArea(TextAreaState state, String id, Runnable cancel) {
-		return textArea(state)
+		TextAreaElement area = textArea(state)
 			.id(id)
 			.wrapWord()
 			.rounded()
 			.borderColor(BORDER)
 			.onKeyEvent(e -> handleEditorNavKey(e, cancel));
+		area.onMouseEvent(e -> {
+			if (e.isPress() && e.isLeftButton()) {
+				if (runner() != null) {
+					runner().focusManager().setFocus(id);
+				}
+
+				Rect a = area.renderedArea();
+
+				if (a != null && !a.isEmpty()) {
+					int row = Math.clamp(e.y() - a.y() - 1, 0, Math.max(0, state.lineCount() - 1));
+					state.moveCursorToStart();
+					
+					for (int i = 0; i < row; i++) {
+						state.moveCursorDown();
+					}
+
+					state.moveCursorToLineStart();
+					int col = Math.clamp(e.x() - a.x() - 1, 0, state.getLine(row).length());
+					
+					for (int i = 0; i < col; i++) {
+						state.moveCursorRight();
+					}
+				}
+
+				return EventResult.HANDLED;
+			}
+
+			return EventResult.UNHANDLED;
+		});
+
+		return area;
 	}
 
 	private EventResult handleEditorNavKey(KeyEvent e, Runnable cancel) {
