@@ -1,3 +1,7 @@
+# Release v1.0.3
+What's new:
+ - Fixed missing tamboui classes in binary executable
+
 # Release v1.0.2
 What's new:
  - Fixed `jpak pak` not using `reflect-config.json`
