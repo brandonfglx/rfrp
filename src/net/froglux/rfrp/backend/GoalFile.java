@@ -37,7 +37,10 @@ public record GoalFile(int formatVersion, String id, String title, String desc, 
 	}
 
 	public GoalFile withHistory(List<StatusHistoryEntry> history) {
-		return new GoalFile(formatVersion, id, title, desc, status, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, statusHistory, urlRefs, fileRefs);
+		List<StatusHistoryEntry> merged = new ArrayList<>(statusHistory);
+		merged.addAll(history);
+		Status newStatus = history.isEmpty() ? status : history.get(history.size() - 1).status();
+		return new GoalFile(formatVersion, id, title, desc, newStatus, assignedTo, dueDate, requiredGoalIds, createdAt, createdBy, updatedAt, updatedBy, archivedAt, archivedBy, tags, merged, urlRefs, fileRefs);
 	}
 
 	public GoalFile withTags(List<TagRef> tags) {

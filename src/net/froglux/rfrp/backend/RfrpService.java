@@ -559,6 +559,7 @@ public class RfrpService {
 		history.add(new StatusHistoryEntry(status, now(), user));
 
 		GoalFile updated = touchGoal(goal.withHistory(history), user);
+		goals.put(goalId, updated);
 		log(goalId, user, "STATUS_CHANGED", "status", goal.status().name(), status.name(), "");
 		saveGoal(updated);
 	}
