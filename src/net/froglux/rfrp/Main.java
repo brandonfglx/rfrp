@@ -77,7 +77,7 @@ public class Main implements Runnable {
 
 	@Command(name = "init", mixinStandardHelpOptions = true, description = "Create a new rfrp source at PATH (default: current directory)")
 	public static class InitCommand implements Callable<Integer> {
-		@Parameters(index = "0", paramLabel = "PATH")
+		@Parameters(index = "0", arity = "0..1", paramLabel = "PATH")
 		public Path path = Path.of(".");
 
 		@Override
