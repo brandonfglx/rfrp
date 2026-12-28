@@ -1,0 +1,14 @@
+formatVersion = 1
+id = "b340bb3e-44b8-4619-8072-720ffa34b504"
+name = "test-project"
+desc = "just a test"
+createdAt = 2026-12-27T17:18:50.651043-08:00
+updatedAt = 2026-12-27T17:18:50.653206-08:00
+
+[createdBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[updatedBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"

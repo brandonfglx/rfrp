@@ -1,0 +1,31 @@
+formatVersion = 1
+id = "5c3b3ae4-f78a-40f3-b954-57349553f3d2"
+title = "test goal"
+desc = "test"
+status = "DOING"
+requiredGoalIds = []
+createdAt = 2026-12-27T17:19:49.0578-08:00
+updatedAt = 2026-12-27T17:19:49.0578-08:00
+tags = []
+urlRefs = []
+fileRefs = []
+
+[assignedTo]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[createdBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[updatedBy]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
+
+[[statusHistory]]
+status = "DOING"
+enteredAt = 2026-12-27T17:19:49.0578-08:00
+
+[statusHistory.by]
+name = "bhlcusd"
+email = "bhlcusd@gmail.com"
